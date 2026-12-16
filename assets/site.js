@@ -29,21 +29,25 @@
       if (e.target.closest("a")) { menu.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); }
     });
   }
-  function onScroll() { if (nav) nav.classList.toggle("scrolled", window.scrollY > 8); }
-  window.addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-
-  // Highlight the menu link for the section in view.
+  // Highlight the section directly below the header. The introduction and
+  // About section have no matching navigation link.
   var navLinks = $$('.links a[href^="#"]');
-  if ("IntersectionObserver" in window && navLinks.length) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        navLinks.forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id); });
-      });
-    }, { rootMargin: "-35% 0px -60% 0px" });
-    navLinks.forEach(function (a) { var s = $(a.getAttribute("href")); if (s) io.observe(s); });
+  var sections = navLinks.map(function (a) { return $(a.hash); });
+  function highlightSection() {
+    var marker = nav.offsetHeight + 32;
+    var active = sections.findIndex(function (section) {
+      var rect = section.getBoundingClientRect();
+      return rect.top <= marker && rect.bottom > marker;
+    });
+    navLinks.forEach(function (link, index) {
+      link.classList.toggle("on", index === active);
+      if (index === active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
   }
+  window.addEventListener("scroll", highlightSection, { passive: true });
+  window.addEventListener("resize", highlightSection);
+  highlightSection();
 
   // ---- Open or closed, in Alberta time -----------------------------------
   function albertaNow() {
@@ -65,7 +69,7 @@
   }
   function statusText(now) {
     var today = HOURS[now.day];
-    if (now.mins >= today[0] && now.mins < today[1]) return { open: true, text: "Open now until " + clock(today[1]) };
+    if (now.mins >= today[0] && now.mins < today[1]) return { open: true, text: "Open until " + clock(today[1]) };
     if (now.mins < today[0]) return { open: false, text: "Closed now. Opens today at " + clock(today[0]) };
     var next = HOURS[(now.day + 1) % 7];
     return { open: false, text: "Closed now. Opens tomorrow at " + clock(next[0]) };
@@ -87,28 +91,22 @@
   paintStatus();
   setInterval(paintStatus, 60000);
 
-  // ---- "What is wrong?" and "Ask about this" -----------------------------
+  // Select the requested service without losing a message in progress.
   var form = $("#contact-form"), fService = $("#f-service"), fMsg = $("#f-msg"), fErr = $("#f-err");
-  function ask(service, starter) {
-    if (!form) return;
-    if (fService && service) {
-      $$("option", fService).forEach(function (o) { if (o.textContent === service) fService.value = o.value; });
-    }
-    if (fMsg && starter && !fMsg.value) fMsg.value = starter;
-    $("#contact").scrollIntoView();
-    setTimeout(function () { (fMsg || form).focus({ preventScroll: true }); }, 450);
-  }
-  $$("[data-go]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var card = document.getElementById(b.getAttribute("data-go"));
-      if (!card) return;
-      card.scrollIntoView({ block: "center" });
-      card.classList.add("flash");
-      setTimeout(function () { card.classList.remove("flash"); }, 1800);
+  $$("[data-ask]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      fService.value = button.dataset.ask;
+      fMsg.focus({ preventScroll: true });
+      form.scrollIntoView({block: "center"});
     });
   });
-  $$("[data-ask]").forEach(function (b) {
-    b.addEventListener("click", function () { ask(b.getAttribute("data-ask"), b.getAttribute("data-msg")); });
+  fMsg.addEventListener("input", function () { fErr.hidden = true; });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && menu.classList.contains("open")) {
+      menu.classList.remove("open");
+      menuBtn.setAttribute("aria-expanded", "false");
+      menuBtn.focus();
+    }
   });
 
   // ---- Contact form ------------------------------------------------------
@@ -120,11 +118,12 @@
       return null;
     }
     if (fErr) fErr.hidden = true;
-    var lines = ["Hello, I found you through your website."];
-    if (val("f-name")) lines.push("Name: " + val("f-name"));
-    if (val("f-reach")) lines.push("Contact: " + val("f-reach"));
-    lines.push("Service: " + val("f-service"));
-    lines.push("Request: " + val("f-msg"));
+    var lines = ["Hi BigMack,", ""];
+    var topics = {"Computer repairs": "a computer repair", "Virus removal": "virus removal", "IT support": "IT support", "BigMack TV (IPTV)": "BigMack TV"};
+    if (topics[val("f-service")]) lines.push("I have a question about " + topics[val("f-service")] + ".", "");
+    lines.push(val("f-msg"), "");
+    if (val("f-name")) lines.push(val("f-name"));
+    if (val("f-reach")) lines.push("You can reach me at " + val("f-reach"));
     return lines.join("\n");
   }
   if (form) {
@@ -153,6 +152,9 @@
       else copy(what, "Phone number copied");
     });
   });
+  if (location.protocol === "file:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    $(".share").hidden = true;
+  }
   var page = encodeURIComponent(location.href.split("#")[0]);
   var title = encodeURIComponent("BigMack Computer & IT Support");
   var shares = {
