@@ -1,8 +1,6 @@
-// BigMack site behaviour. No server: the form opens WhatsApp or the visitor's email app.
+// BigMack site behaviour and direct enquiries.
 (function () {
   "use strict";
-  var PHONE = "14033070771";
-  var EMAIL = "bigmacktv@outlook.com";
   // Opening hours in Alberta time, as minutes from midnight. Index 0 is Sunday.
   var HOURS = [[480, 1440], [480, 1440], [480, 1440], [480, 1440], [480, 1440], [480, 1440], [540, 1020]];
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -95,12 +93,13 @@
   var form = $("#contact-form"), fService = $("#f-service"), fMsg = $("#f-msg"), fErr = $("#f-err");
   $$("[data-ask]").forEach(function (button) {
     button.addEventListener("click", function () {
+      if (busy) return;
+      clearFeedback();
       fService.value = button.dataset.ask;
       fMsg.focus({ preventScroll: true });
       form.scrollIntoView({block: "center"});
     });
   });
-  fMsg.addEventListener("input", function () { fErr.hidden = true; });
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && menu.classList.contains("open")) {
       menu.classList.remove("open");
@@ -109,34 +108,98 @@
     }
   });
 
-  // ---- Contact form ------------------------------------------------------
-  function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
-  function compose() {
-    if (!val("f-msg")) {
-      if (fErr) fErr.hidden = false;
-      if (fMsg) fMsg.focus();
-      return null;
-    }
-    if (fErr) fErr.hidden = true;
-    var lines = ["Hi BigMack,", ""];
-    var topics = {"Computer repairs": "a computer repair", "Virus removal": "virus removal", "IT support": "IT support", "BigMack TV (IPTV)": "BigMack TV"};
-    if (topics[val("f-service")]) lines.push("I have a question about " + topics[val("f-service")] + ".", "");
-    lines.push(val("f-msg"), "");
-    if (val("f-name")) lines.push(val("f-name"));
-    if (val("f-reach")) lines.push("You can reach me at " + val("f-reach"));
-    return lines.join("\n");
+  // ---- Direct contact via FormSubmit -------------------------------------
+  var reach = $("#f-reach"), reachError = $("#reach-error");
+  var send = $("#f-send"), sendLabel = $("span", send), notice = $("#form-status");
+  var busy = false;
+
+  function showNotice(state, text) {
+    notice.dataset.state = state;
+    notice.textContent = text;
   }
-  if (form) {
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var text = compose();
-      if (text) window.open("https://wa.me/" + PHONE + "?text=" + encodeURIComponent(text), "_blank", "noopener");
-    });
-    var byEmail = $("#f-email");
-    if (byEmail) byEmail.addEventListener("click", function () {
-      var text = compose();
-      if (text) window.location.href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("Website request: " + val("f-service")) + "&body=" + encodeURIComponent(text);
-    });
+
+  function fieldError(field, error, invalid) {
+    error.hidden = !invalid;
+    if (invalid) field.setAttribute("aria-invalid", "true");
+    else field.removeAttribute("aria-invalid");
+  }
+
+  function clearFeedback() {
+    if (!busy) showNotice("", "");
+  }
+
+  form.addEventListener("input", function (event) {
+    if (event.target === reach) fieldError(reach, reachError, false);
+    if (event.target === fMsg) fieldError(fMsg, fErr, false);
+    clearFeedback();
+  });
+
+  function replyType(value) {
+    if (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value)) return "email";
+    var digits = value.replace(/\D/g, "");
+    if (/^\+?[\d(). \-]+$/.test(value) && digits.length >= 10 && digits.length <= 15) return "phone";
+    return "";
+  }
+
+  function pending(active) {
+    busy = active;
+    form.setAttribute("aria-busy", String(active));
+    [$("#f-name"), reach, fService, fMsg, send].forEach(function (field) { field.disabled = active; });
+    sendLabel.textContent = active ? "Sending…" : "Send message";
+  }
+
+  async function submitEnquiry(event) {
+    event.preventDefault();
+    if (busy) return;
+    clearFeedback();
+    var contact = reach.value.trim(), kind = replyType(contact);
+    var message = fMsg.value.trim();
+    fieldError(reach, reachError, !kind);
+    fieldError(fMsg, fErr, !message);
+    if (!kind || !message) {
+      (!kind ? reach : fMsg).focus();
+      return;
+    }
+    if (location.protocol === "file:") {
+      showNotice("error", "This saved preview cannot send messages. Please use the website, email, or WhatsApp.");
+      notice.focus();
+      return;
+    }
+    var data = new FormData(form);
+    if (data.get("_honey")) return;
+    data.delete("contact");
+    data.set(kind, contact);
+    data.set("message", message);
+    data.set("name", data.get("name").trim());
+    data.set("_subject", "BigMack website enquiry: " + fService.value);
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 20000);
+    pending(true);
+    try {
+      var response = await fetch(form.action.replace("formsubmit.co/", "formsubmit.co/ajax/"), {
+        method: "POST", body: data, headers: { Accept: "application/json" },
+        signal: controller.signal, credentials: "omit", referrerPolicy: "origin"
+      });
+      var result = await response.json();
+      if (/activat|confirm your email|verify your email/i.test(result.message || "")) {
+        showNotice("error", "This form is waiting for email verification. Please contact me by phone, WhatsApp, or email for now.");
+      } else if (response.ok && (result.success === true || result.success === "true")) {
+        form.reset();
+        showNotice("accepted", "Thanks for getting in touch. Your message has been submitted. I will reply using the contact details you provided.");
+      } else {
+        throw new Error("Submission not confirmed");
+      }
+    } catch (error) {
+      showNotice("error", "I could not confirm that your message went through. Your draft is still here. Please call (403) 307-0771 or use WhatsApp or email.");
+    } finally {
+      clearTimeout(timeout);
+      pending(false);
+      notice.focus();
+    }
+  }
+  if (window.fetch && window.FormData && window.AbortController) {
+    form.addEventListener("submit", submitEnquiry);
+    form.noValidate = true;
   }
 
   // ---- Copy and share ----------------------------------------------------

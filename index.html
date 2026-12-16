@@ -12,7 +12,7 @@
 <meta property="og:title" content="BigMack Computer &amp; IT Support">
 <meta property="og:description" content="Get help with your computer or BigMack TV at home in Red Deer, Edmonton, or Calgary, or ask about remote support.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/site.css?v=4">
+<link rel="stylesheet" href="assets/site.css?v=5">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -287,11 +287,18 @@
       <li><button class="text-link" type="button" data-copy="(403) 307-0771"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg>Copy my number</button></li>
     </ul>
   </div>
-  <form class="panel form" id="contact-form" novalidate>
-    <label for="f-name">Your name (optional)<input id="f-name" type="text" autocomplete="name"></label>
-    <label for="f-reach">Phone or email (optional)<input id="f-reach" type="text"></label>
+  <form class="panel form" id="contact-form" method="post" action="https://formsubmit.co/bigmacktv@outlook.com" aria-labelledby="form-title">
+    <h3 id="form-title">Send me a message</h3>
+    <input type="hidden" name="_subject" value="New BigMack website enquiry">
+    <input type="hidden" name="_template" value="table">
+    <input type="text" name="_honey" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label for="f-name">Your name (optional)<input id="f-name" name="name" type="text" autocomplete="name" maxlength="80"></label>
+    <label for="f-reach">Email address or phone number
+      <input id="f-reach" name="contact" type="text" required maxlength="254" autocapitalize="none" spellcheck="false" aria-describedby="reach-error">
+    </label>
+    <p class="err" id="reach-error" hidden>Please enter an email address or a phone number with the area code so I can reply.</p>
     <label for="f-service">What do you need help with?
-      <select id="f-service">
+      <select id="f-service" name="service">
         <option>General question</option>
         <option>Computer repairs</option>
         <option>Virus removal</option>
@@ -299,13 +306,14 @@
         <option>BigMack TV (IPTV)</option>
       </select>
     </label>
-    <label for="f-msg">Your message<textarea id="f-msg" rows="4" required maxlength="1200" aria-describedby="f-err"></textarea></label>
-    <p class="err" id="f-err" role="alert" hidden>Please add a short message so I know how to help.</p>
-    <div class="row">
-      <button class="btn" type="submit">Open WhatsApp</button>
-      <button class="btn ghost" type="button" id="f-email">Open email</button>
-    </div>
-    <p class="fine">Review your draft in WhatsApp or your email app, then press Send. Please leave out passwords and payment details.</p>
+    <label for="f-msg">Your message<textarea id="f-msg" name="message" rows="4" required maxlength="1200" aria-describedby="f-err form-note"></textarea></label>
+    <p class="err" id="f-err" hidden>Please add a short message so I know how to help.</p>
+    <p class="fine" id="form-note">Please leave out passwords and payment details. <a class="text-link" href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener noreferrer">FormSubmit</a> emails me your enquiry and keeps a copy for 30 days.</p>
+    <button class="btn send" id="f-send" type="submit">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7 18-4-7-7-4zM10 14 21 3"/></svg>
+      <span>Send message</span>
+    </button>
+    <p id="form-status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>
   </form>
 </section>
 
@@ -344,6 +352,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/site.js?v=4"></script>
+<script src="assets/site.js?v=5"></script>
 </body>
 </html>

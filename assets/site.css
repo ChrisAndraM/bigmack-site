@@ -194,7 +194,7 @@ h1 em{color:var(--gold);font-style:normal}
   body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
   html{scroll-padding-bottom:64px}
   .toast{bottom:76px}
-  .form .btn{flex:1 1 160px}
+
 }
 @media (max-width:560px){
   .services{grid-template-columns:1fr}
@@ -216,3 +216,15 @@ h1 em{color:var(--gold);font-style:normal}
   html{scroll-behavior:auto}
   *{transition:none!important}
 }
+
+/* Direct enquiries */
+.form .trap{display:none}
+.form .send{align-self:stretch}
+.form .send:disabled{cursor:wait;background:#78231e;transform:none}
+.form :is(input,textarea)[aria-invalid="true"]{border-color:#ff9888}
+.form .err{font-size:15px}
+.form #form-status:empty{display:none}
+.form #form-status:not(:empty){padding:12px 14px;border-left:3px solid var(--gold);background:var(--bk);font-size:16px;border-radius:4px}
+.form #form-status[data-state="accepted"]{border-color:#75d79b;color:#abefc5}
+.form #form-status[data-state="error"]{border-color:#ff9888;color:#ffcdc4}
+.form :is(input,select,textarea,button,#form-status){scroll-margin-block:20px}
